@@ -1,0 +1,36 @@
+# Dev: this repo is bind-mounted into a bench container (code edits are live).
+# Run from the repo root:  docker compose -f docker/compose.dev.yml up -d
+# Then:                    docker compose -f docker/compose.dev.yml exec bench bash /workspace/docker/dev-setup.sh
+services:
+  db:
+    image: mariadb:11.8
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --skip-character-set-client-handshake --skip-innodb-read-only-compressed
+    environment:
+      MYSQL_ROOT_PASSWORD: 123
+    volumes: [db-data:/var/lib/mysql]
+    healthcheck:
+      test: mariadb-admin ping -h localhost -p123
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:6.2-alpine
+
+  bench:
+    image: frappe/bench:latest
+    command: sleep infinity
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+    working_dir: /home/frappe/frappe-bench
+    volumes:
+      - bench:/home/frappe/frappe-bench   # frappe, sites, venv (persisted)
+      - ..:/workspace                      # this repo -> symlinked as apps/erpnext
+    ports:
+      - "8000:8000"   # web
+      - "9000:9000"   # socketio
+      - "6787:6787"   # asset watcher
+
+volumes:
+  db-data:
+  bench:
